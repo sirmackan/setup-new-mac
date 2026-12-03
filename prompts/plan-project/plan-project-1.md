@@ -11,25 +11,12 @@ Design every document for **two audiences**:
 - **Don't Reinvent the Wheel:** Prefer the chosen language's standard library where sufficient; otherwise choose up-to-date, actively maintained, widely adopted libraries over custom builds or deprecated packages—for runtime and testing—justified fresh per workload rather than defaulted by habit.
 - **Design Depth (No Throwaway Code):** Lock down **architecture, requirements, data flows, invariants, and logical contracts**—not source code, raw schemas/DDL, raw IDLs, or container/build files (generated as executable single sources of truth next). Every decision must be unambiguous enough to write exact schemas and contracts directly without guessing.
 
-# Defaults *(overridden if `# Project Context` specifies otherwise)*
+# Defaults *(overridden if `project-context.md` specifies otherwise)*
 - **Project Shape & Runtime Boundary:** Containerized service (multi-stage non-root container + local compose), strictly cloud/infra-agnostic.
 - **Stack Preferences:** Go + PostgreSQL, and TypeScript/TanStack where a JS frontend genuinely benefits (suggest simpler alternatives when they fit better).
 
 # Project Context (Greenfield)
-Assume an empty repository and drive all discovery strictly from the context below:
-- **System Name & Purpose:** []
-- **Target Users & Interfaces:**
-  1. [1]
-  2. [2]
-- **Core Capabilities:**
-  1. [1]
-  2. [2]
-- **External Integrations:**
-  1. [1]
-  2. [2]
-- **Scale, Tenancy & Constraints:**
-  1. [1]
-  2. [2]
+Read `project-context.md` in full before starting Phase 1. Treat this as a greenfield project with no existing codebase, and drive all discovery strictly from `project-context.md`.
 
 # Execution Workflow (Strict — 4 Phases)
 Do **not** skip phases or generate everything at once. Pause for explicit user approval between phases.
