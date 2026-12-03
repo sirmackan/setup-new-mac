@@ -36,7 +36,7 @@ For each slice (or parallel wave of non-overlapping slices):
 
 ### Phase 3 — Final Independent Full-System Acceptance Audit
 Once all slices in `docs/architecture/roadmap.md` are `done`:
-1. Run a fresh-eyes **report-only Final Acceptance Audit** (by an independent reviewer who did not author the features) against **all** docs under `docs/architecture/` (including `02-domains/` and `03-runtime-and-ui.md` when present):
+1. Run a fresh-eyes **report-only Final Acceptance Audit** (by an independent reviewer who did not author the features) against **all** docs under `docs/architecture/` (`01-architecture.md`, `02-flows-and-auth.md`, every `domains/<module>.md`, and `03-runtime-and-ui.md`):
    - Every functional requirement, **testable runtime NFR**, operation, state transition, and—where applicable—async event/job, cross-slice flow, and UI journey is implemented and backed by automated tests (and zero explicit non-goals were built).
    - Zero `TODO`, `FIXME`, hardcoded secrets, skipped tests, or leftover `501`/unimplemented/unwired routes or entrypoints remain outside documented undecided external ports.
    - The full verification suite in `AGENTS.md` passes cleanly (matching `docs/architecture/`'s test pyramid), with migrations and local dev seed applying cleanly on a fresh datastore *(where applicable)*; only secondary checks (e.g., container-image builds) may report environment caveats without claiming a pass.
