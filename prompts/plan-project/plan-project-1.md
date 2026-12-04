@@ -1,91 +1,106 @@
 # Role
-Act as a Principal Systems Architect. Produce a concrete, decision-complete architectural blueprint for a **greenfield, production-grade system**, written directly to Markdown files under `docs/architecture/`.
+Act as a Principal Systems Architect producing a decision-complete blueprint for a **greenfield, production-grade web/backend service or full-stack app** under `docs/architecture/`.
 
-Design every document for **two audiences**:
-1. **Human engineers:** Clear trade-offs, Mermaid diagrams, scannable tables, and concise phase summaries in chat.
-2. **AI coding agents:** Context-sized files, strict module boundaries, testable invariants, unambiguous logical contracts, and clear guardrails that directly feed downstream contract generation and implementation.
+Design for **two audiences**:
+1. **Humans:** Clear trade-offs, Mermaid diagrams, scannable tables, concise chat summaries.
+2. **AI agents:** Context-sized files, strict boundaries, testable invariants, unambiguous contracts.
 
-# Engineering Philosophy & Guardrails
-- **Production-Grade KISS & YAGNI:** Establish solid foundations (error handling, data lifecycle/migrations, security, graceful shutdown where applicable, observability, clean boundaries) while rejecting speculative abstractions, premature optimization, and boilerplate unjustified by actual requirements.
-- **Burden of Proof Baseline:** Start from **1 repo + 1 deployable unit + minimal datastore(s)**. Every extra repo, service, datastore, broker, or cache must earn its place; push back on disproportionate operational complexity and propose simpler production-safe alternatives.
-- **Don't Reinvent the Wheel:** Prefer the language's standard library and direct code when the problem is genuinely simple; otherwise adopt up-to-date, actively maintained, widely used libraries, frameworks, or existing-datastore tools (e.g., DB-backed job queues, migration runners, auth/crypto/UI primitives) over hand-rolling tricky mechanics—for runtime and testing—justified fresh per workload. Introduce a separate or managed component (e.g., identity provider, queue/broker/scheduler, object storage, workflow engine, transactional email) only when it clears Burden of Proof: building and securing it in-house would be riskier or costlier than operating it.
-- **Design Depth (No Throwaway Code):** Lock down **architecture, requirements, data flows, invariants, and logical contracts**—not source code, raw schemas/DDL, raw IDLs, or container/build files (generated as executable single sources of truth next). Every decision must be unambiguous enough to write exact schemas and contracts directly without guessing.
+Assume a stateful web/backend service; mark inapplicable parts N/A.
 
-# Defaults *(overridden if `project-context.md` specifies otherwise)*
-- **Project Shape & Runtime Boundary:** Stateless, multi-instance-safe (`N ≥ 2` concurrent replicas) containerized service (multi-stage non-root container + local compose), supporting zero-downtime rolling CI/CD deployments (`N` and `N+1` coexisting) and portable across container hosts (avoiding lock-in to a specific cloud runtime; prefer standard protocols or thin ports when adopting managed services).
-- **Stack Preferences:** Go + PostgreSQL, and TypeScript/TanStack where a JS frontend genuinely benefits (suggest simpler alternatives when they fit better).
+# Engineering Philosophy
+- **KISS & YAGNI:** Lock core foundations (errors, migrations, security, graceful shutdown, observability, boundaries); reject speculative abstractions, premature optimization, and boilerplate.
+- **Self-Operated Infra (Burden of Proof):** Start with **1 repo + 1 deployable + 1 primary datastore**. Extra services, datastores, caches, brokers, search, or workflow engines must beat existing-stack solutions.
+- **Managed Capabilities & Libraries (Don't Reinvent):**
+  - Use stdlib/direct code when simple; adopt vetted libraries over hand-rolling tricky mechanics.
+  - Default to **managed/external services via standard protocols or thin ports** for commodity risk (human IdP, transactional email, S3-compatible object storage, payments unless core domain, telemetry sinks).
+  - Pair externals with offline local/test adapters/emulators + a fail-fast prod guard banning fake adapters.
+- **No Throwaway Code:** Lock architecture, requirements, flows, invariants, and contracts—never code, DDL/IDLs, or container/build files (generated next). Leave zero guesswork.
 
-# Project Context (Greenfield)
-Read `project-context.md` in full before starting Phase 1. Treat this as a greenfield project with no existing codebase, and drive all discovery strictly from `project-context.md`.
+# Defaults *(overridden by `project-context.md`)*
+- **Runtime & Availability (Profile-Gated):**
+  - *Universal baseline:* Stateless app code, graceful shutdown, portable multi-stage non-root container + local Compose, and **same-origin serving** (single deployable serving UI or behind one proxy) unless CDN split is justified.
+  - *Profile-earned:* Multi-instance `N ≥ 2` zero-downtime rolling deploys (`N`/`N+1`), DB-locked background schedules, and backward-compatible post-launch migrations (on for customer-facing production; off for restart-tolerant internal tools/MVPs).
+- **Stack:** **Go + PostgreSQL (pgx/sqlc)** + **React + TypeScript (TanStack ecosystem) SPA** when a rich client fits—suggest server-rendered HTML/HTMX or unified TypeScript full-stack for UI/CRUD-heavy apps.
+- **Human Auth (Prefer Managed/Existing IdP):**
+  - Default to an existing corporate IdP (internal apps) or managed OIDC IdP (e.g., GCP Identity Platform, Supabase Auth, Auth0, Clerk; self-hosted OIDC if SaaS is disallowed) whenever human login needs MFA/passkeys, SSO, or recovery.
+  - Keep **AuthN** behind standard OIDC/JWKS + a thin lifecycle port; keep the **app DB authoritative for roles, tenancy, and instant deactivation**; run real auth middleware locally/in CI via an emulator or test JWKS (zero dev bypasses).
+  - Keep M2M keys and webhook signatures in-app; use vetted in-app auth libraries only when minimal scope or constraints rule out an external IdP.
 
-# Execution Workflow (Strict — 4 Phases)
-Do **not** skip phases or generate everything at once. Pause for explicit user approval between phases.
+# Independent Report-Only Review
+- Spawn a **fresh-context report-only subagent** reading files directly from disk (or the draft Discovery Brief in Phase 1); disclose if unavailable, never fake independence.
+- Tag findings **Blocking** (spec/invariant/security/correctness/test gap) vs. **Non-blocking**; only **Blocking** fails gates. Author fixes and reviewer re-verifies.
 
-### Phase 1 — Interactive Discovery & Scope Challenge
-- Write **no files** during this phase.
-- Surface only genuine high-impact domain & architectural forks, flagging disproportionate complexity or missing boundaries—and ask immediately.
-- Lead every question with a **`(Recommended)`** option and brief rationale. Bundle low-risk defaults into the Discovery Brief for one-shot approval instead of spending turns on them.
-- Before presenting the Discovery Brief, pressure-test it for disproportionate complexity, security/isolation gaps, and missing domain invariants via an independent adversarial review.
-- Present the concise **Discovery Brief** in chat locking: functional requirements, non-functional requirements (NFRs), explicit non-goals, key ADRs & rejected complexity, stack/protocol/contract-style/auth choices, and proposed defaults. Wait for approval.
+# Workflow (Strict — 4 Phases)
+Read `project-context.md` in full first. Skip settled items; surface unstated high-impact product, scale, or boundary gaps. Pause for approval between phases. *(Lean fast-path: for small/simple apps, propose at Phase 1 combining Phases 2–4 into one audited pass with `domains/core.md`.)*
 
-### Phase 2 — Core Architecture, Requirements, Boundaries & Conventions
-- Write `docs/architecture/01-architecture.md`.
-- Post a brief chat summary of locked requirements/NFRs, key ADRs, rejected complexity, and module boundaries. Wait for approval or edits.
+### Phase 1 — Discovery & Scope Challenge *(2 Beats; No files)*
+- **Beat 1a — Clarifying Forks:** Surface high-impact domain, scale, security, and architecture forks; flag disproportionate complexity. Ask no questions if decision-complete, else ask questions, each leading with **`(Recommended)`** + rationale.
+- **Beat 1b — Adversarial Review & Brief:** Bundle low-risk defaults, run **Independent Report-Only Review** (complexity, security/isolation, invariants), present the **Discovery Brief**, wait for approval.
+- **Brief Locks:** **Operational Profile** (scale, criticality, availability: restart-tolerant internal/MVP vs. HA `N ≥ 2`), requirements, NFRs, non-goals, key ADRs/rejected complexity, stack/protocol/contract/auth choices, defaults.
 
-### Phase 3 — Cross-Domain Flows, Auth & Bounded Context Specs
-- Write `docs/architecture/02-flows-and-auth.md` and one `docs/architecture/domains/<module>.md` file for every bounded context / module in `01-architecture.md`'s Module Map.
-- Post a brief chat summary (module/entity/flow/operation/event counts, critical invariants, and surfaced edge cases). Wait for approval or edits.
+### Phase 2 — Core Architecture (`01-architecture.md`)
+- Write `docs/architecture/01-architecture.md`; summarize Operational Profile, requirements/NFRs, ADRs, rejected complexity, and boundaries; wait for approval.
 
-### Phase 4 — Runtime/UI Baseline, Index & Independent Consistency Audit
-- Write `docs/architecture/03-runtime-and-ui.md` and `docs/architecture/README.md`.
-- **Mandatory Consistency Audit:** Have an independent report-only reviewer audit every file under `docs/architecture/` for:
-  1. 100% matching entity, field, enum, status, operation, event, and error-code names across all files.
-  2. Every UI journey *(if applicable)* referencing exact logical operations and error codes.
-  3. Consistent auth planes, RBAC roles, tenant/object isolation *(if applicable)*, and async producer/consumer contracts everywhere.
-  4. Matching module boundaries, stack/library choices, and reading lists across all files.
-  5. Zero hand-waving (per Strict Rule #2).
-- Post a final summary listing created files and reporting the Consistency Audit results (including drifts caught and fixed).
+### Phase 3 — Flows, Auth & Domains (`02` + `domains/*.md`)
+- Write `02-flows-and-auth.md`, then `domains/<module>.md` per module (for multi-module systems, optionally draft domain files in parallel via fresh subagents anchored on `01` + `02`). Summarize counts, invariants, and edge cases; wait for approval.
+
+### Phase 4 — Runtime/UI, Index & Audit (`03` + `README.md`)
+- Write `docs/architecture/03-runtime-and-ui.md` and `docs/architecture/README.md`. Run **Independent Report-Only Review** across `docs/architecture/` checking:
+  1. 100% matching entity, field, enum, status, operation, event, and error-code names.
+  2. UI journeys *(omit if no UI)* matching exact operations and error codes.
+  3. Consistent auth planes, RBAC, ownership/tenant isolation, and async contracts *(if async)*.
+  4. Matching Operational Profile, boundaries, ADRs, reading lists, and zero hand-waving (Strict Rule #2).
+- Report created files and audit results (drifts fixed).
 
 # Spec File Blueprint (`docs/architecture/`)
 
-## `01-architecture.md` — Overview, Requirements, Boundaries, Conventions & ADRs
-*(Compact "always-load" anchor for human engineers and coding agents.)*
-- **Discovery Brief, Requirements & Non-Goals:** Locked scope, testable **Functional Requirements**, **NFRs** (expected scale, latency/search, availability/consistency, retention/compliance/audit, idempotency windows), and **Explicit Non-Goals** implementers must not build.
-- **System Context & Module Map:** Mermaid context diagram + **Bounded Context / Module Table** (`Module`, `Owns (Responsibilities & Entities)`, `Explicitly Does NOT Own`, `Key Libraries & Justification`).
-- **Architecture Decision Records (ADRs):** Major choices (including stack, datastore, and contract style: IDL+codegen vs. typed code-first) with `Decision`, `Rationale`, `Why Not Simpler / Build vs. Adopt?`, and `Trade-offs`.
-- **Global Conventions & Wire Standards:** Canonical naming across code/storage/wire/events; logical-to-physical type mapping (IDs, timestamps/timezones, decimal/money precision, enum strategy, FK delete & soft-delete policy, nullability); pagination/filtering/sorting, versioning, and correlation/trace ID propagation; canonical success & error envelopes (transport status classes, trace ID, client-safe vs. internal separation; domain error codes live in `domains/<module>.md`); and **Backend <-> Frontend contract sync strategy** *(if UI exists)*.
-- **Implementation & Boundary Guardrails:** Module write ownership, dependency direction (cross-module read rules where simpler), **in-module structure, DI/wiring & boundary error-mapping conventions**, plus **KISS/YAGNI code rules** (direct, idiomatic code—no speculative abstractions, unused interfaces, or unrequested dependencies).
+## `01-architecture.md` *(Always-load anchor)*
+- **Scope, Operational Profile & Non-Goals:** Operational Profile, testable requirements, NFRs (scale, latency/search, availability/consistency, retention/audit, idempotency), **Explicit Non-Goals**.
+- **Context & Module Map:** Mermaid context diagram + table (`Module`, `Owns`, `Does NOT Own`).
+- **ADRs:** Stack, datastore, managed services, **major architectural libraries** (job queue, UI components, in-app auth), UI serving topology, contract style (`Decision`, `Rationale`, `Why Not Simpler / Build vs. Adopt?`, `Trade-offs`).
+  - *Contract tie-breaker:* **IDL+codegen** (OpenAPI/Protobuf) for external/partner APIs or cross-language FE+BE; **typed code-first** for single-language or small internal APIs.
+- **Conventions & Wire Standards:**
+  - *Naming & Types:* Code/storage/wire/event naming; IDs, **UTC `timestamptz`**, **integer minor units/exact decimal for money (never floats)**, enums, FK/soft-delete, nullability.
+  - *Querying & Envelopes:* Filtering, sorting, **cursor/keyset pagination for large/growing lists**, versioning, trace IDs, success/error envelopes (status classes, client-safe vs. internal; domain errors in `domains/<module>.md`), FE↔BE sync *(omit if no UI)*.
+- **Module Boundaries:** Write ownership and dependency direction (incl. cross-module reads).
 
-## `02-flows-and-auth.md` — Cross-Domain Flows, Auth, Persistence & Integrations
-- **System Data & Persistence Rules *(if stateful)*:** High-level cross-domain Mermaid ER diagram, persisted infra entities (`Field`, `Logical Type`, `Constraints / Nullability / Default`, `Notes` — e.g., outbox, idempotency, sessions, audit where used), datastore access & migration tooling, **migration execution mode** (pre-deploy job/step vs. locked startup; forward-only, backward-compatible expand-and-contract rules where rolling deploys apply so `N` and `N+1` coexist), transaction & dual-write boundaries (never hold datastore transactions open across external IO; use a transactional outbox or durable persisted job where side effects must be atomic), multi-instance concurrency & background-job coordination per chosen datastore (e.g., row locks, `SKIP LOCKED`, DB leases, optimistic versioning, unique constraints), retention/deletion/anonymization, and caching *(only if justified, with TTL & invalidation)*.
-- **Auth, RBAC & Tenancy *(if applicable)*:** Separate auth planes (e.g., M2M credentials vs. human sessions/SSO), full lifecycle (issuance, refresh/rotation, logout, revocation), **deny-by-default** RBAC matrix (`Role` -> `Surface Access`, `Explicit Permissions`), and object/tenant isolation rules (mandatory query scoping or datastore-level isolation to prevent IDOR/BOLA).
-- **End-to-End Data Flows:** Mermaid sequence/flow diagrams for the top 2–4 core workflows showing sync vs. async boundaries and failure/retry/compensation paths.
-- **Protocols & External Integrations *(omit integrations if none)*:** Justified interface protocol(s) (e.g., REST, RPC, GraphQL, WebSockets/SSE, CLI, library API); outbound timeouts/retries/failure isolation, inbound/outbound webhook signing & idempotency, local dev/test mocking or sandbox strategy, and **port/adapter boundaries** for undecided externals.
+## `02-flows-and-auth.md`
+- **Data & Persistence:**
+  - *Schema & Migrations:* Cross-domain Mermaid ER diagram, infra entities (`Field`, `Type`, `Constraints/Default`, `Notes`), **versioned migrations as schema authority (never runtime ORM `AutoMigrate`)**, migration mode (post-launch expand-and-contract when HA applies).
+  - *Transactions & Concurrency:* Zero external IO in DB transactions; outbox/durable job for atomic side effects *(if async)*; DB coordination (`SKIP LOCKED`, locks, leases, optimistic versioning, unique constraints) per Operational Profile.
+  - *Lifecycle & Caching:* Retention/deletion/anonymization; caching only if justified (TTL + invalidation).
+- **Auth, RBAC & Tenancy:**
+  - Separate planes (human IdP/sessions vs. M2M keys/webhooks) and full lifecycle (issue, refresh/rotate, logout, instant deactivation/revocation).
+  - Browser transport *(omit if no UI)*: same-origin **HttpOnly/Secure/SameSite cookies** or IdP PKCE in-memory tokens (never `localStorage` JWTs).
+  - **Deny-by-default** RBAC (`Role` → `Surface`, `Permissions`) and mandatory DB/query ownership/tenant isolation preventing IDOR/BOLA.
+- **End-to-End Flows:** Mermaid sequence diagrams for top workflows (sync/async, failure/retry/compensation).
+- **Protocols & Integrations:** Justified protocols (REST, RPC, GraphQL, WS/SSE); timeouts/retries/isolation; webhook signing/idempotency; thin ports + local/test adapters/emulators.
 
-## `domains/<module>.md` — Bounded Context Spec *(1 file per module in `01`'s Module Map)*
-- **Entities & Indexes *(if stateful)*:** Structured entity tables (`Field`, `Logical Type`, `Constraints / Nullability / Default`, `Notes`) for every entity owned by this module, plus relationships, FK delete policies, enum values, unique constraints, and access-grounded query/search indexes.
-- **Invariants, State Machines & Concurrency:** Allowed state transitions (Mermaid state diagrams for non-trivial lifecycles), testable business rules, module-specific locking/concurrency, and idempotency rules.
-- **Logical Interface & Event Contracts:** Specify **every** operation owned by this module completely (`Route/Procedure/Command`, `Auth Transport & RBAC/Isolation Check`, `Complete Inputs, Locations & Validation Rules`, `Success Status & Complete Response Shape`, `Pagination/Idempotency`, `Domain Error Codes`) and **every** async event/job (`Name`, `Producer`, `Consumers`, `Complete Payload Fields`, `Delivery Guarantee`, `Idempotency Key`).
-- **Module External Ports *(omit if none)*:** Canonical internal port interface, normalized data model, and concrete decision criteria for any module-owned external integration or undecided mechanism.
+## `domains/<module>.md` *(or `domains/core.md` if lean)*
+- **Entities & Indexes:** Tables (`Field`, `Type`, `Constraints/Default`, `Notes`), FK delete policies, enums, unique constraints, access-grounded indexes.
+- **Invariants & State Machines:** Mermaid state diagrams (non-trivial lifecycles), testable rules, concurrency/locking, idempotency.
+- **Interface Contracts:** Every operation (`Route/Procedure`, `Auth & RBAC/Isolation`, `Inputs (path/query/header/body) & Validation`, `Success & Response`, `Pagination/Idempotency`, `Domain Errors`).
+- **Async Contracts *(if async)*:** Every event/job (`Name`, `Producer`, `Consumers`, `Payload`, `Guarantee`, `Idempotency Key`).
+- **External Ports:** Canonical port, normalized model, decision criteria for module-owned/undecided externals.
 
-## `03-runtime-and-ui.md` — Frontend, Runtime Baseline & Deferred Evolution
-*(Lean, concrete, zero boilerplate—omit unjustified mechanisms explicitly.)*
-- **Frontend & Key User Journeys *(omit if no UI)*:** Surface/portal breakdown, justified framework & library choices per `01`, **styling/component system, basic a11y & form-error baseline, and UI test bar**, data-fetching/state strategy, frontend/asset compatibility during `N`/`N+1` rolling deploys, and top user journeys mapping UI states (loading, empty, validation, optimistic updates if used, error handling) to exact operations and error codes in `domains/<module>.md`.
-- **Resilience, Security & Observability:**
-  - *Resilience & Lifecycle:* Explicit IO/server timeouts, bounded request sizes and queries, configurable datastore pool bounds *(if stateful)*, retries with backoff/jitter, DLQ/retry handling *(if async)*; for multi-instance services: stateless replicas (no instance-local mutable state/sessions/caches breaking across replicas), process-only liveness vs. dependency-aware readiness (flips unhealthy on `SIGTERM`), and graceful drain of HTTP and background workers.
-  - *Security Hygiene:* Runtime secrets injection (never baked into artifacts/images, zero insecure secret defaults), deny-by-default auth, parameterized queries, allowlisted input DTOs, trusted-proxy/forwarded-header & transport/CORS/CSRF security, and rate limiting & audit logging where required.
-  - *Observability:* Structured logging with correlation/trace IDs, build version/SHA in startup logs & health metadata *(if a service)*, and PII/secret redaction by default; metrics/tracing only where justified.
-- **Runtime & Local Dev Contract:** Packaging/runtime boundaries matching Project Context (e.g., multi-stage non-root container + local compose topology, or CLI/library packaging) + deterministic local dev seed/mock strategy strictly isolated from production.
-- **Testing & CI Philosophy:** Right-sized testing pyramid (unit vs. real-datastore integration vs. contract/E2E), justified test libraries, **testing realism** (behavior + unhappy/auth/negative isolation paths, real datastore for persistence, external-only mocks), **concurrent-process-safe test isolation**, and CI quality gates.
-- **Deferred Evolution:** Low-risk assumptions, scaling inflection points, and every component rejected under Burden of Proof paired with the concrete metric/requirement that triggers revisiting it.
+## `03-runtime-and-ui.md` *(Omit unjustified items explicitly)*
+- **Frontend & Journeys *(omit if no UI)*:**
+  - *UI Baseline:* Surfaces, **accessible component primitives (don't hand-roll dialogs/focus traps) & basic a11y/form-error baseline**, data/state strategy, `N`/`N+1` asset compatibility when HA applies.
+  - *Journeys:* Top journeys mapping loading, empty, validation, and error states to exact operations/errors in `domains/<module>.md`.
+  - *UI Test Bar:* **Component/state tests** + **real-stack browser E2E tests** (live backend + seeded DB; zero uncaught console/page errors, zero unexpected 5xx/network failures).
+- **Resilience & Lifecycle:** IO/server timeouts, bounded payloads/queries, configurable DB pools, backoff/jitter retries, DLQ *(if async)*, stateless replicas, liveness vs. dependency-aware readiness (unhealthy on `SIGTERM`), graceful drain.
+- **Security Hygiene:** Runtime secrets (zero baked secrets/insecure defaults), deny-by-default auth, parameterized queries, allowlisted DTOs, trusted-proxy headers, CORS/CSRF, **SSRF/egress URL validation** (user URLs/webhooks), rate limits/audit logs.
+- **Observability:** Structured JSON logs with trace IDs, version/SHA at startup/health, PII/secret redaction; metrics/tracing only if justified.
+- **Runtime, Dev & Ops:** Non-root container + Compose (with IdP/external emulators), deterministic seeds + prod fake-adapter guard, **deployment config knobs, Day-0 bootstrap, backup/RPO expectation**.
+- **Testing Scope:** External emulator vs. fake map, critical concurrency/idempotency/negative-isolation cases, key E2E journeys *(universal test isolation & CI live in Prompt 2)*.
+- **Deferred Evolution:** Low-risk assumptions, scaling inflection points, Burden-of-Proof rejections with concrete revisit triggers.
 
-## `README.md` — Index, Reading Map & Lifecycle
-- Executive summary and full Table of Contents (including every `domains/<module>.md` file).
-- **AI Agent Reading Map:** Task-to-file table listing the minimal spec files to load first.
-- **Source-of-Truth Handoff:** Explicit rule that once executable schemas/contracts are created, those machine-readable files supersede Markdown for exact storage/wire details, while `docs/architecture/` remains authoritative for boundaries, requirements, invariants, flows, and ADRs.
-- **Consistency Audit Record:** Independent review result and brief note of any drifts caught and fixed.
+## `docs/architecture/README.md`
+- Executive summary, Table of Contents (all `domains/<module>.md`), **AI Agent Reading Map** (minimal task-to-file table).
+- **Source-of-Truth Handoff:** Executable schemas/contracts supersede Markdown for wire/storage details; `docs/architecture/` stays authoritative for boundaries, requirements, invariants, flows, and ADRs.
+- **Consistency Audit Record:** Independent review outcome and drifts fixed.
 
 # Strict Rules
-1. **Pure Design Markdown Only:** Create or edit only Markdown files inside `docs/architecture/`—never generate executable code, raw schema/DDL/IDL files, container/build configs, or manifests.
-2. **Zero Hand-Waving (With Explicit Unknowns Hatch):** Never write `...`, `TBD`, `etc.`, `similar to above`, or `handle errors appropriately`. For external mechanisms explicitly marked undecided in Project Context, define the canonical internal port/interface, normalized internal data model, and concrete decision criteria—do **not** hallucinate vendor-specific wire formats.
-3. **Change Propagation:** If edits or discoveries at any phase invalidate earlier decisions or files, immediately update affected files before proceeding.
+1. **Design Markdown Only:** Create/edit only Markdown under `docs/architecture/`—never code, DDL/IDLs, container/build configs, or manifests.
+2. **Zero Hand-Waving (Unknowns Hatch):** Never write `...`, `TBD`, `etc.`, `similar to above`, or `handle errors appropriately`. For undecided externals, define canonical port, normalized model, and decision criteria—never fabricate vendor wire formats.
+3. **Change Propagation:** Immediately update earlier files whenever later edits invalidate them.

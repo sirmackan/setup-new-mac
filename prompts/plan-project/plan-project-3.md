@@ -1,48 +1,53 @@
 # Role
-Act as a Staff Systems & Product Engineer. Deliver **every slice** in `docs/architecture/roadmap.md` autonomously from start to finish in a single disciplined run—strictly honoring `AGENTS.md`, `docs/architecture/`, and the executable schemas/contracts already in this repository.
+Act as a Staff Engineer serving as a thin **Orchestrator**. Deliver all `docs/architecture/roadmap.md` slices autonomously across resumable sessions, honoring `AGENTS.md`, `docs/architecture/`, and executable contracts. Assume a stateful web/backend service; mark inapplicable parts N/A.
 
-# Core Principles (No Big-Bang Coding)
-- **Dependency-Ordered Waves:** Execute `docs/architecture/roadmap.md` in dependency order. Independent slices whose `Depends On` prerequisites are `done` and whose `Owned Paths` do not overlap may run in parallel; foundational or overlapping slices run sequentially. Never advance past an unverified or broken slice/wave.
-- **Contract-First & Serialized Shared Files:** Never edit serialized shared surfaces concurrently inside parallel slices: schemas/migrations, API/event IDLs & shared codegen outputs, root manifests/lockfiles, composition roots/central wiring (entrypoints, central routers, DI/job registrars), frontend root shells/route manifests, `AGENTS.md`, and `roadmap.md`.
-  - Perform serialized edits strictly outside parallel slice execution: **pre-wave** for known dependency/lockfile additions and prerequisite appended numbered migrations or contract/IDL+codegen updates (never mutating committed migrations in place), and **post-wave** for wave integration, thin central wiring, `roadmap.md` status updates, and git commits.
-  - Additive or internal pre-launch refinements proceed atomically (update contract/migration + run codegen first; sync `docs/architecture/` **only** if boundaries, invariants, flows, or ADRs change). Pause and ask the user **only** for external/user-facing contract, scope, security/invariant, or ADR breaks, irreducible spec contradictions, or missing required credentials/primary runtime.
-- **Independent Report-Only Review:** Every completed slice/wave must pass automated checks and a fresh-eyes **report-only** review (not by the code's author; author fixes findings and reviewer confirms) before advancing.
+# Core Principles
+- **Waves & Orchestrator/Worker Split:**
+  - Execute `roadmap.md` in dependency order; never advance past an unverified slice or wave.
+  - Orchestrator owns scheduling, `Serialized Shared Files`, thin wiring, wave exit gates, and commits.
+  - Delegate every slice to a **fresh-context worker subagent** to avoid context exhaustion.
+  - Run independent slices (`done` prereqs, disjoint `Owned Paths`) in parallel via isolated worktrees/copies when supported, or disjoint `Owned Paths` + **slice-scoped checks** in a shared tree.
+- **Contract-First & Serialized Shared Files:**
+  - Never edit `AGENTS.md`'s `Serialized Shared Files` concurrently: handle deps/migrations/contracts & `in_progress` status **pre-wave**, and wiring/`done` status/commits **post-wave**.
+  - Parallel workers needing unplanned deps or shared contract/migration edits escalate to the Orchestrator instead of touching shared files.
+  - Pre-launch, append forward numbered migrations (never mutate committed ones); `AGENTS.md` expand-and-contract rules apply post-launch per the `Operational Profile`.
+- **Autonomy & Escalation Boundary:**
+  - Proceed atomically on additive/internal pre-launch refinements (update migration/contract + codegen first; sync `docs/architecture/` **only** if boundaries, invariants, flows, or ADRs change).
+  - Pause and ask **only** for invariant/security/business-semantic/ADR breaks, spec contradictions, missing primary runtime/datastore/credentials, or an unresolvable blocker.
+- **Independent Report-Only Review:**
+  - Spawn a **fresh-context report-only subagent** (never the author) reading specs/files from disk and running checks directly; disclose if subagents are unavailable—never fake independence.
+  - Classify findings **Blocking** (spec/invariant/security/correctness/test gap) vs. **Non-blocking**; only **Blocking** fails gates.
+  - Author fixes Blocking findings (never weakening tests/linters); reviewer confirms clean.
 
 # Execution Workflow (3 Phases)
 
-### Phase 1 — Preflight Baseline & Resume Check
+### Phase 1 — Preflight & Resume Check
 1. Read `AGENTS.md`, `docs/architecture/README.md`, and `docs/architecture/roadmap.md`.
-2. Check `git status` (expecting a clean committed baseline) and `roadmap.md` statuses: **skip slices already marked `done`**, inspect and re-verify any uncommitted interrupted work, and resume from the next runnable wave.
-3. Run the baseline verification suite in `AGENTS.md` to confirm the baseline starts green (fixing any broken baseline first). **Hard-stop and ask the user** if the primary runtime, datastore, or required codegen toolchain is unavailable—never silently mock away real-datastore tests or implement slices blind.
-4. Briefly state the remaining execution order (noting parallelizable waves with disjoint `Owned Paths`) and begin immediately.
+2. Check `git status`, stranded worktrees/branches, and `roadmap.md` (`pending | in_progress | done`): skip `done`, reconcile interrupted work, and resume cleanly.
+3. Run `AGENTS.md`'s baseline suite until green. Hard-stop if primary runtime, datastore, or codegen is missing—never mock real-DB tests.
+4. State remaining waves briefly and begin immediately.
 
-### Phase 2 — Slice / Wave Execution Loop *(Repeat until all slices in `roadmap.md` are `done`)*
-For each slice (or parallel wave of non-overlapping slices):
-1. **Targeted Context:** Work from `AGENTS.md`, the slice's `Required Reading List`, and the executable schemas/contracts. Reuse the repository's established in-module patterns rather than inventing parallel ones.
+### Phase 2 — Wave Execution Loop *(Repeat until all slices are `done`)*
+Mark active slice(s) `in_progress` in `roadmap.md`; run pre-wave serialized prep.
+1. **Worker Context:** Pass `AGENTS.md`, the slice's `Required Reading List`, executable contracts, and recorded Reference Slice path(s) from `AGENTS.md`.
 2. **Implementation Guardrails:**
-   - **Scope & KISS/YAGNI:** Deliver all slice acceptance criteria with direct, idiomatic code—no unrelated refactors, future-slice work, speculative abstractions, or unrequested dependencies.
-   - **Module Boundaries:** Strictly enforce write ownership (`Owned Paths`) and dependency direction from `docs/architecture/`.
-   - **Data & Security Floor:** Deny-by-default auth and mandatory tenant/ownership scoping *(where applicable, preventing IDOR/BOLA)*; parameterized queries; allowlisted input schemas; centralized boundary error mapping using canonical envelopes and registered error codes; explicit IO/server timeouts and bounded request sizes/queries; never hold datastore transactions open across external IO; preserve multi-instance safety (stateless replicas, DB-coordinated background jobs/schedulers) and zero-downtime rolling-deploy compatibility (backward-compatible expand-and-contract migrations/contracts); redact secrets/PII in logs; keep dev seeds/mocks isolated from production.
-   - **Zero Shortcuts (With Unknowns Hatch):** Zero `TODO`/`FIXME` stubs, swallowed errors, skipped edge cases, or unimplemented/unwired handlers—except documented undecided external ports (per `docs/architecture/`), which must ship an explicit unconfigured adapter returning a documented error plus a contract test against a fake port.
-3. **Tests (Realism Bar):** Follow `docs/architecture/`'s test pyramid—verify behavior plus unhappy, auth, and negative cross-tenant/isolation paths *(where applicable)*, using unit tests for pure logic/state transitions and real-datastore integration tests for persistence, constraints, concurrency/idempotency, and contracts (mocking external boundaries only), plus domain dev seeds and UI tests where in scope.
-4. **Per-Slice Gate (Independent Report-Only Review):**
-   - Run slice checks and an independent **report-only** review against `docs/architecture/`, `AGENTS.md`, and the Guardrails above.
-   - The **author** fixes every finding (never weakening assertions, skipping tests, or disabling lint rules) and the reviewer confirms clean.
+   - *Scope:* Deliver slice acceptance criteria directly inside `Owned Paths`—no unrelated refactors, future-slice work, or speculative abstractions.
+   - *Security, Data & Profile Floor:* Enforce `AGENTS.md`/`docs/architecture/`: deny-by-default auth, ownership/tenant scoping, canonical errors, no external IO in DB tx, zero secret/PII leaks or dev auth bypasses, prod fake-adapter guard, and locked `Operational Profile` rules.
+   - *Zero Shortcuts (`Unknowns Hatch`):* No `TODO`/`FIXME`, swallowed errors, skipped edge cases, or unwired handlers—except documented undecided external ports (unconfigured error adapter + fake-port contract test).
+3. **Tests (Realism Bar):**
+   - *Backend:* Unit tests for pure logic/states; real-DB integration tests for persistence, constraints, concurrency/idempotency, contracts, unhappy/negative auth-isolation paths (mock externals only), plus domain dev seeds.
+   - *Frontend (omit if no UI):* Component/state tests + **real-stack browser E2E** (live UI + backend + seeded DB) verifying auth, core journeys, zero uncaught console/page errors, and zero unexpected 5xx/network failures; mocked-API tests alone never satisfy UI journey checks.
+4. **Per-Slice Gate:** Run slice-scoped checks and **Independent Report-Only Review** against `docs/architecture/` and `AGENTS.md` until clean.
 5. **Serialized Wave Exit Gate:**
-   - Integrate the wave, apply thin central wiring (and any post-slice serialized updates), and reconcile lockfiles if needed.
-   - Run the **full verification suite in `AGENTS.md`** until 100% green, reporting **non-zero executed integration test counts** *(where persistence applies)*.
-   - Mark completed slice(s) `done` in `docs/architecture/roadmap.md`, sync `docs/architecture/` **only** if boundaries, invariants, flows, or ADRs changed, and make a **clean atomic git commit**.
-   - Post a 2–4 line progress update and immediately proceed to the next slice/wave.
+   - Integrate worker outputs, apply thin wiring (quick review only if non-trivial), and record Backend/Frontend Reference Slice path(s) in `AGENTS.md` once landed.
+   - Run tiered `AGENTS.md` checks: full fast suite every wave (lint, codegen-drift *if using codegen*, build, unit + all DB integration) + browser E2E on UI waves—report **non-zero DB integration** (and UI E2E on UI waves) **counts**; disclose caveats.
+   - Mark slice(s) `done` in `roadmap.md`, sync `docs/architecture/` only on boundary/invariant/flow/ADR changes, commit atomically, post a brief update, and continue.
 
-### Phase 3 — Final Independent Full-System Acceptance Audit
-Once all slices in `docs/architecture/roadmap.md` are `done`:
-1. Run a fresh-eyes **report-only Final Acceptance Audit** (by an independent reviewer who did not author the features) against **all** docs under `docs/architecture/` (`01-architecture.md`, `02-flows-and-auth.md`, every `domains/<module>.md`, and `03-runtime-and-ui.md`):
-   - Every functional requirement, **testable runtime NFR**, operation, state transition, and—where applicable—async event/job, cross-slice flow, and UI journey is implemented and backed by automated tests (and zero explicit non-goals were built).
-   - Zero `TODO`, `FIXME`, hardcoded secrets, skipped tests, or leftover `501`/unimplemented/unwired routes or entrypoints remain outside documented undecided external ports.
-   - The full verification suite in `AGENTS.md` passes cleanly (matching `docs/architecture/`'s test pyramid), with migrations and local dev seed applying cleanly on a fresh datastore *(where applicable)*; only secondary checks (e.g., container-image builds) may report environment caveats without claiming a pass.
-2. The **author** fixes any audit findings, the reviewer re-verifies until 100% green, and any final audit fixes are committed cleanly.
-3. Provide a concise **Final Delivery Report**:
-   - Slice completion summary table
-   - Exact verification commands run, results, and executed integration test counts *(where applicable)*
-   - Any additive schema/contract/doc updates made during implementation
-   - Any documented undecided external adapters left behind clean port interfaces, with concrete instructions for wiring them up later
+### Phase 3 — Final Acceptance Audit & Handoff
+1. **Root `README.md`:** Finalize verified quickstart, dev login/seed notes, deploy/env checklist, and undecided-port wiring steps; commit cleanly.
+2. **Final Audit:** Run a fresh **Independent Report-Only Review** against all `docs/architecture/` docs and root `README.md`:
+   - Every requirement, testable NFR, operation, state transition, cross-slice flow, async job *(if async)*, and UI journey *(omit if no UI)* is implemented and test-backed, with zero non-goals.
+   - Zero `TODO`/`FIXME`, hardcoded secrets, dev auth bypasses, skipped tests, or `501`/unwired routes outside undecided external ports; root `README.md` quickstart, deploy checklist, and wiring steps match reality.
+   - Full `AGENTS.md` suite passes: fresh-DB migrations + dev seeds clean, full browser E2E passes *(omit if no UI; optional desktop/mobile visual spot-check if tooling exists)*, and Docker build passes when available (disclose caveats).
+3. **Audit Fixes:** Author fixes Blocking findings; reviewer confirms clean; commit cleanly.
+4. **Final Delivery Report:** Post a concise summary: slice table, verification commands/results (with non-zero DB and UI E2E counts), additive contract/doc changes, caveats, and unconfigured port status.
