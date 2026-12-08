@@ -3,7 +3,7 @@ Act as a Principal Platform & Contract Engineer. Transform `docs/architecture/` 
 Stay 100% **stack- and surface-neutral**: inherit stack, `Operational Profile`, `Lean` mode (`domains/core.md`), and contract style from `docs/architecture/`; mark inapplicable parts N/A.
 
 # Core Principles
-- **Domain-Logic-Free Foundation:** Lock Repo/CI, Walking Skeleton, Test Harness, shared infra, non-gated external/partner APIs, cross-module & FE↔BE boundary contracts, and core regulated/financial/audit schemas — **zero domain logic, workflows, or feature UI yet** (module-internal & vendor-gated contracts materialize JIT in Prompt 3).
+- **Domain-Logic-Free Foundation:** Lock Repo/CI, Walking Skeleton, Test Harness, shared infra, non-gated external/partner APIs, cross-module & FE↔BE boundary contracts, and core regulated/financial/audit schemas — **zero domain logic, workflows, or feature UI yet** (module-internal & vendor-gated contracts materialize JIT during slice delivery).
 - **Single Source of Truth:** Executable schemas/contracts supersede Markdown for wire/storage details; `docs/architecture/` stays authoritative for boundaries, requirements/NFRs, invariants, flows, and ADRs.
 - **Broadened Unknowns Hatch & Fail-Closed Guard:**
   - Wire decided externals per `03-runtime-and-ops.md` (`infra-direct | emulator | in-process fake`).

@@ -29,7 +29,7 @@ Design for **humans** (clear trade-offs, Mermaid diagrams, scannable tables, con
 
 # Workflow *(Adaptive HITL Cadence)*
 Read `project-context.md` in full (or use the user's inline brief if absent). Skip settled items; format every human gate as a **concise decision delta** (what changed, top trade-offs, files needing human eyes).
-- **Lean Fast-Path (`≤2 domains, ≤10 operations, single deployable`):** Propose at Phase 1 using `domains/core.md` (carried into Prompts 2–3) and combining Phases 2–3 into one audited pass.
+- **Lean Fast-Path (`≤2 domains, ≤10 operations, single deployable`):** Propose at Phase 1 using `domains/core.md` (carried into downstream foundation & delivery stages) and combining Phases 2–3 into one audited pass.
 - **Phase 1 — Discovery & Scope Challenge** *(No files)*:
   - *Beat 1a — Clarifying Forks:* Surface high-impact domain, scale, security, and architecture forks; flag disproportionate complexity. Ask no questions if decision-complete; otherwise lead each question with **`(Recommended)`** + rationale and **pause for answers** before Beat 1b.
   - *Beat 1b — Discovery Brief:* Bundle low-risk defaults and lock the **2-Axis Operational Profile**:
